@@ -204,9 +204,11 @@ export class Game {
     this.pmremGenerator.compileEquirectangularShader();
 
     const dayHdr = assets.get('env_day');
-    const nightHdr = assets.get('env_night');
     this.dayEnvMap = dayHdr ? this.pmremGenerator.fromEquirectangular(dayHdr).texture : null;
-    this.nightEnvMap = nightHdr ? this.pmremGenerator.fromEquirectangular(nightHdr).texture : null;
+    // Dim flat night environment: the night HDRI lit building walls almost as bright as day
+    const nightEnvScene = new THREE.Scene();
+    nightEnvScene.background = new THREE.Color(0x05060c);
+    this.nightEnvMap = this.pmremGenerator.fromScene(nightEnvScene).texture;
     if (this.dayEnvMap) {
       this.scene.environment = this.dayEnvMap;
     }
