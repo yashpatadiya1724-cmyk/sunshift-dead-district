@@ -11,13 +11,10 @@ The following third-party 3D models and HDRI environments are incorporated in SU
    - License: Creative Commons CC0 1.0 Universal (Public Domain)
    - Details: https://creativecommons.org/publicdomain/zero/1.0/
 
-2. Kenney (Car Kit)
-   - Asset: car.glb (sedan-sports)
-   - Kit: Kenney Car Kit
-   - Author: Kenney (https://kenney.nl)
-   - Source URL: https://github.com/Arslan12216775/kenney_car-kit
-   - License: Creative Commons CC0 1.0 Universal (Public Domain)
-   - Details: https://creativecommons.org/publicdomain/zero/1.0/
+2. Tripo AI via Manus (Muscle Car Model)
+   - Asset: car.glb (Muscle Car)
+   - Credit: Muscle car generated with Tripo AI via Manus (2026-11-28, model text/P1-20260311, Manus Free plan)
+   - Legacy model: Kenney Car Kit (sedan-sports, CC0 1.0) backed up in public/models/vehicles/backup/car_backup.glb
 
 3. Tripo AI via Manus (Character & Animated Zombie Models)
    - Asset: player.glb (Tactical Survivor Combatant), zombie.glb (Undead Walker/Runner)

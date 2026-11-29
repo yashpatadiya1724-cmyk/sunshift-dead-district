@@ -502,11 +502,12 @@ export class AssetManager {
         node.receiveShadow = true;
 
         if (node.material) {
-          // Standardize roughness & metalness for consistent lighting
-          if (node.material.roughness !== undefined) {
+          // Preserve ORM texture roughness/metalness when maps are present;
+          // only clamp untextured scalar values for visual consistency
+          if (node.material.roughness !== undefined && !node.material.roughnessMap) {
             node.material.roughness = THREE.MathUtils.clamp(node.material.roughness, 0.35, 0.9);
           }
-          if (node.material.metalness !== undefined) {
+          if (node.material.metalness !== undefined && !node.material.metalnessMap) {
             node.material.metalness = THREE.MathUtils.clamp(node.material.metalness, 0.05, 0.85);
           }
         }

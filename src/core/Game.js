@@ -1155,6 +1155,7 @@ export class Game {
       const activeEntityPos = this.vehicle.isOccupied ? this.vehicle.mesh.position : this.player.mesh.position;
       this.effects.update(dt, activeEntityPos);
       if (this.atmosphere) this.atmosphere.update(dt, activeEntityPos);
+      this.vehicle.update(dt, this.input, this.city.colliders, this.zombies, this.shift.isNight);
       if (this.vehicle.isOccupied) {
         _vehicleCamRear.set(0, CONFIG.vehicle.camHeight, -CONFIG.vehicle.camDistance)
           .applyAxisAngle(_upAxis, this.vehicle.yaw);

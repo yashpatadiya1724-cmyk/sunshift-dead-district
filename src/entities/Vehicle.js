@@ -24,14 +24,39 @@ export class Vehicle {
     this.isDestroyed = false;
     this.respawnTimer = 0;
     this.wheels = [];
+    this.isGLBCar = false;
+    this.colliderHalfWidth = 1.05;  // 2.1 m wide
+    this.colliderHalfLength = 2.4;  // 4.8 m long
 
     // 1. Instance Car Model (GLB or Procedural Fallback)
+    this.mesh = new THREE.Group();
     const carInstance = assets.getInstance('car');
-    if (carInstance) {
-      this.mesh = carInstance;
+    if (carInstance && !assets.fallbacks.has('car') && carInstance.name !== 'ProceduralCar') {
+      this.isGLBCar = true;
+
+      // Normalize length to 4.8 m (origin bottom-center, front +Z)
+      const box = new THREE.Box3().setFromObject(carInstance);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      if (size.z > 0.01) {
+        const scale = 4.8 / size.z;
+        carInstance.scale.setScalar(scale);
+      }
+
+      // Ensure shadows cast/receive and ORM texture drives roughness/metalness
+      carInstance.traverse((node) => {
+        if (node.isMesh) {
+          node.castShadow = true;
+          node.receiveShadow = true;
+        }
+      });
+
+      this.mesh.add(carInstance);
+      // Wheels are baked into the body mesh for this GLB; keep this.wheels empty
+    } else if (carInstance) {
+      this.mesh.add(carInstance);
       this.findWheelMeshes();
     } else {
-      this.mesh = new THREE.Group();
       this.buildDefaultMuscleCar();
     }
 
@@ -109,24 +134,32 @@ export class Vehicle {
   }
 
   setupHeadlights() {
-    const lightGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffcc, fog: false });
-    const lightGeo = new THREE.BoxGeometry(0.35, 0.18, 0.1);
+    if (!this.isGLBCar) {
+      const lightGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffcc, fog: false });
+      const lightGeo = new THREE.BoxGeometry(0.35, 0.18, 0.1);
 
-    const leftLightMesh = new THREE.Mesh(lightGeo, lightGlowMat);
-    leftLightMesh.position.set(-0.8, 0.65, 2.21);
-    this.mesh.add(leftLightMesh);
+      const leftLightMesh = new THREE.Mesh(lightGeo, lightGlowMat);
+      leftLightMesh.position.set(-0.7, 0.7, 2.25);
+      this.mesh.add(leftLightMesh);
 
-    const rightLightMesh = new THREE.Mesh(lightGeo, lightGlowMat);
-    rightLightMesh.position.set(0.8, 0.65, 2.21);
-    this.mesh.add(rightLightMesh);
+      const rightLightMesh = new THREE.Mesh(lightGeo, lightGlowMat);
+      rightLightMesh.position.set(0.7, 0.7, 2.25);
+      this.mesh.add(rightLightMesh);
+    }
 
-    this.headlightSpot = new THREE.SpotLight(0xffffdd, 0, 45, Math.PI / 4.5, 0.4, 1.2);
-    this.headlightSpot.position.set(0, 0.8, 2.3);
-    this.headlightTarget = new THREE.Object3D();
-    this.headlightTarget.position.set(0, 0.5, 25);
-    this.mesh.add(this.headlightSpot);
-    this.mesh.add(this.headlightTarget);
-    this.headlightSpot.target = this.headlightTarget;
+    this.headlights = [];
+    const xOffsets = [-0.7, 0.7];
+    for (const xOff of xOffsets) {
+      const spot = new THREE.SpotLight(0xffffdd, 0, 50, Math.PI / 4.2, 0.45, 1.2);
+      spot.position.set(xOff, 0.7, 2.3);
+      const target = new THREE.Object3D();
+      target.position.set(xOff, 0.2, 25);
+      this.mesh.add(spot);
+      this.mesh.add(target);
+      spot.target = target;
+      this.headlights.push(spot);
+    }
+    this.headlightSpot = this.headlights[0];
   }
 
   reset() {
@@ -139,7 +172,9 @@ export class Vehicle {
     this.mesh.visible = true;
     this.mesh.position.copy(CONFIG.vehicle.spawnPosition);
     this.mesh.rotation.set(0, 0, 0);
-    this.headlightSpot.intensity = 0;
+    for (const spot of this.headlights) {
+      spot.intensity = 0;
+    }
 
     if (this.sound) this.sound.stopEngine();
     events.emit('vehicleState', { inVehicle: false, speed: 0, health: this.health });
@@ -188,7 +223,10 @@ export class Vehicle {
       return;
     }
 
-    this.headlightSpot.intensity = isNight ? 2.5 : 0;
+    const lightIntensity = isNight ? 18.0 : 0;
+    for (const spot of this.headlights) {
+      spot.intensity = lightIntensity;
+    }
 
     if (!this.isOccupied) {
       if (Math.abs(this.speed) > 0.1) {
@@ -239,8 +277,8 @@ export class Vehicle {
     // 3. Movement & Collision
     this.moveWithCollisions(dt, cityColliders);
 
-    // 4. Wheels Rotation Animation
-    if (this.wheels.length > 0 && Math.abs(this.speed) > 0.01) {
+    // 4. Wheels Rotation Animation (disabled for baked-wheel GLB car)
+    if (!this.isGLBCar && this.wheels.length > 0 && Math.abs(this.speed) > 0.01) {
       const spinDelta = (this.speed / 0.38) * dt;
       this.wheels.forEach((w) => {
         w.rotation.x += spinDelta;
@@ -290,12 +328,17 @@ export class Vehicle {
   }
 
   checkCarCollision(pos, colliders) {
-    const radius = 1.6;
+    // 2.1 m wide (halfW = 1.05) x 4.8 m long (halfL = 2.4) oriented collider box
+    const cosY = Math.abs(Math.cos(this.yaw));
+    const sinY = Math.abs(Math.sin(this.yaw));
+    const extentX = cosY * this.colliderHalfWidth + sinY * this.colliderHalfLength;
+    const extentZ = sinY * this.colliderHalfWidth + cosY * this.colliderHalfLength;
+
     for (let i = 0; i < colliders.length; i++) {
       const box = colliders[i];
       if (
-        pos.x > box.min.x - radius && pos.x < box.max.x + radius &&
-        pos.z > box.min.z - radius && pos.z < box.max.z + radius
+        pos.x > box.min.x - extentX && pos.x < box.max.x + extentX &&
+        pos.z > box.min.z - extentZ && pos.z < box.max.z + extentZ
       ) {
         return true;
       }

@@ -91,8 +91,8 @@ npm run dev
 
 *SUNSHIFT: Dead District* utilizes open-standard 3D assets, custom generated characters, and a robust zero-crash procedural fallback engine:
 
-- **Tripo AI via Manus:** Characters generated with Tripo AI via Manus (Nov 2026) — tactical combat survivor and animated undead entities.
-- **Kenney (CC0 1.0 Universal):** Modular city buildings, road network tiles, sidewalk pavements, and vehicle assets ([kenney.nl](https://kenney.nl)).
+- **Tripo AI via Manus:** Characters generated with Tripo AI via Manus (Nov 2026) — tactical combat survivor and animated undead entities. Muscle car generated with Tripo AI via Manus (2026-11-28, model text/P1-20260311, Manus Free plan).
+- **Kenney (CC0 1.0 Universal):** Modular city buildings, road network tiles, and sidewalk pavements ([kenney.nl](https://kenney.nl)). Legacy car backed up in `public/models/vehicles/backup/`.
 - **Quaternius (CC0 1.0 Universal):** Modular firearm weaponry (pistol, shotgun, rifle) ([quaternius.com](https://quaternius.com)).
 - **Poly Haven (CC0 1.0 Universal):** 1K HDR atmospheric environment skies — Zwartkops Straight Afternoon & Zwinger Night ([polyhaven.com](https://polyhaven.com)).
 
