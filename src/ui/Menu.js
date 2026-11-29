@@ -1,4 +1,5 @@
 // FILE: src/ui/Menu.js
+import { ScoreSystem } from '../core/ScoreSystem.js';
 import { events } from '../core/Events.js';
 
 export class Menu {
@@ -35,6 +36,7 @@ export class Menu {
     // Records Elements
     this.mainBestTime = document.getElementById('main-best-time');
     this.mainBestKills = document.getElementById('main-best-kills');
+    this.mainBestScore = document.getElementById('main-best-score');
     this.gameoverBestTime = document.getElementById('gameover-best-time');
     this.gameoverBestKills = document.getElementById('gameover-best-kills');
 
@@ -362,6 +364,7 @@ export class Menu {
     const rec = this.game?.records || { bestSurvivalTime: 0, bestKills: 0 };
     const timeFormatted = this.formatTime(rec.bestSurvivalTime);
 
+    if (this.mainBestScore) this.mainBestScore.textContent = ScoreSystem.loadBest().toLocaleString('en-US');
     if (this.mainBestTime) this.mainBestTime.textContent = timeFormatted;
     if (this.mainBestKills) this.mainBestKills.textContent = rec.bestKills || 0;
     if (this.gameoverBestTime) this.gameoverBestTime.textContent = timeFormatted;

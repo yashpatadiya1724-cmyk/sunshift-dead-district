@@ -51,6 +51,14 @@ export class ScoreSystem {
     return CONFIG.score.ranks.find(([, min]) => this.score >= min)[0];
   }
 
+  static loadBest() {
+    try {
+      return Number(localStorage.getItem(STORAGE_KEY)) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
   saveBest() {
     let best = 0;
     try {

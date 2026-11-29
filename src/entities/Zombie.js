@@ -1,3 +1,4 @@
+import { crossFade } from '../core/crossFade.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { events } from '../core/Events.js';
@@ -119,6 +120,7 @@ export class Zombie {
 
     this.mixer = null;
     this.actions = {};
+    this.deathTimer = 0;
     this.currentAction = null;
     this.attackAnimTimer = 0;
 
@@ -222,6 +224,7 @@ export class Zombie {
     this.mesh.scale.set(s, s, s);
 
     this.mesh.position.copy(position);
+    this.mesh.rotation.order = 'YXZ'; // yaw first, then lean or fall
     this.scene.add(this.mesh);
 
     // Listen for UV Flare Freeze shockwave
@@ -270,17 +273,16 @@ export class Zombie {
       }
 
       if (targetAction && this.currentAction !== targetAction) {
-        if (this.currentAction) {
-          this.currentAction.crossFadeTo(targetAction, 0.2, true);
-        }
-        targetAction.play();
+        crossFade(this.currentAction, targetAction);
         this.currentAction = targetAction;
       }
 
       // timeScale = actual speed / clip speed
       if (this.currentAction) {
-        const nominalSpeed = isNight ? (this.archetype.nightSpeed || 5.2) : (this.archetype.daySpeed || 1.8);
-        this.currentAction.timeScale = isMoving ? THREE.MathUtils.clamp(currentSpeed / nominalSpeed, 0.6, 1.6) : 1.0;
+        // Ground speed one loop of each clip looks right at
+        const clipSpeed = this.currentAction === this.actions.run ? 3.5 : 1.4;
+        const moving = isMoving && this.currentAction !== this.actions.idle;
+        this.currentAction.timeScale = moving ? THREE.MathUtils.clamp(currentSpeed / clipSpeed, 0.8, 2.0) : 1.0;
       }
     }
 
@@ -310,8 +312,30 @@ export class Zombie {
     }
   }
 
+  // The GLB model faces local +X, the procedural fallback faces +Z
+  faceDirection(dirX, dirZ) {
+    if (!Number.isFinite(dirX) || !Number.isFinite(dirZ)) return;
+    this.mesh.rotation.y = Math.atan2(dirX, dirZ) - (this.skinnedMesh ? Math.PI * 0.5 : 0);
+  }
+
+  // Positive angle leans forward, negative falls backward (rotation order YXZ)
+  setPitch(angle) {
+    if (this.skinnedMesh) this.mesh.rotation.z = -angle;
+    else this.mesh.rotation.x = angle;
+  }
+
   update(dt, player, isNight, cityColliders, frustum = null) {
-    if (this.isDead || this.isRemoved) return;
+    if (this.isRemoved) return;
+    if (this.isDead) {
+      // Topple over instead of snapping flat
+      if (this.deathTimer < 1) {
+        this.deathTimer = Math.min(1, this.deathTimer + dt / 0.45);
+        const fall = this.deathTimer * this.deathTimer;
+        this.setPitch(-Math.PI * 0.5 * fall);
+        this.mesh.position.y = -0.2 * fall + (this.skinnedMesh ? 0.35 * fall : 0);
+      }
+      return;
+    }
 
     // Handle Dawn Fade-Out for extra night zombies
     if (this.isFading) {
@@ -415,7 +439,7 @@ export class Zombie {
       }
 
       // Face player
-      this.mesh.rotation.y = Math.atan2(dirX, dirZ);
+      this.faceDirection(dirX, dirZ);
 
       // Far Visibility Culling (60+ units invisible)
       if (horizontalDist > 60) {
@@ -431,8 +455,11 @@ export class Zombie {
         this.updateAnimation(dt, isNight, currentSpeed, true);
       }
     } else {
-      if (this.leftLeg) this.leftLeg.rotation.x = 0;
-      if (this.rightLeg) this.rightLeg.rotation.x = 0;
+      if (!this.mixer) {
+        if (this.leftLeg) this.leftLeg.rotation.x = 0;
+        if (this.rightLeg) this.rightLeg.rotation.x = 0;
+      }
+      if (horizontalDist <= this.attackDistance) this.faceDirection(dx / horizontalDist, dz / horizontalDist);
       this.updateAnimation(dt, isNight, 0, false);
     }
 
@@ -441,9 +468,9 @@ export class Zombie {
       this.attackAnimTimer -= dt;
       const progress = 1 - (this.attackAnimTimer / 0.35);
       const lean = Math.sin(progress * Math.PI) * 0.45;
-      this.mesh.rotation.x = lean;
+      this.setPitch(lean);
     } else if (!this.isDead) {
-      this.mesh.rotation.x = 0;
+      this.setPitch(0);
     }
 
     // Attack Player Logic
@@ -490,7 +517,8 @@ export class Zombie {
     if (this.skinnedMesh) {
       this.skinnedMesh.material = _sharedMats.FLASH_HEAD;
       setTimeout(() => {
-        if (this.skinnedMesh && !this.isDead) {
+        // Restore even after death, or the corpse stays flash-white
+        if (this.skinnedMesh) {
           this.skinnedMesh.material = this.archetypeMat;
         }
       }, 80);
@@ -521,16 +549,8 @@ export class Zombie {
       this.sound.zombieDeath();
     }
 
-    if (this.actions) {
-      if (this.actions.walk) this.actions.walk.stop();
-      if (this.actions.run) this.actions.run.stop();
-      if (this.actions.idle) this.actions.idle.stop();
-      if (this.actions.attack) this.actions.attack.stop();
-    }
-
-    // Requirement 5: procedural death (-90 degree fall down and sink slightly into ground)
-    this.mesh.rotation.x = -Math.PI / 2;
-    this.mesh.position.y = -0.2;
+    // The mixer is no longer updated, so the current pose is held while update() topples the body
+    this.deathTimer = 0;
 
     events.emit('zombieKilled', this);
   }
