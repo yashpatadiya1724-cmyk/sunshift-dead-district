@@ -1526,8 +1526,8 @@ kbd {
 
 /* Car dashboard sits above the health cards instead of on top of them */
 #vehicle-hud { bottom: 120px; left: 20px; border-radius: 10px; background: var(--ui-bg); }
-#vehicle-prompt { bottom: 124px; }
-#dialogue-box { bottom: 124px; width: min(560px, 70vw); border-radius: 10px; }
+#vehicle-prompt { bottom: 40px; left: 62%; white-space: nowrap; }
+#dialogue-box { border-radius: 10px; }
 
 #minimap-container { bottom: 14px; right: 16px; }
 .minimap-label { color: #d5dbe6; text-shadow: 0 1px 4px #000; }
@@ -1553,8 +1553,17 @@ kbd {
 /* Bars fill their card */
 .hud-box .bar-container, .hud-box .flare-bar-wrap { width: 100%; }
 
-/* Story messages stay behind the pause and game over menus */
-#dialogue-box { z-index: 900; }
+/* Story messages sit at the side, so they never cover the character,
+   and stay behind the pause and game over menus */
+#dialogue-box {
+  top: 150px;
+  right: 16px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  width: min(300px, 34vw);
+  z-index: 900;
+}
 
 /* Narrow or short windows */
 @media (max-width: 980px) {

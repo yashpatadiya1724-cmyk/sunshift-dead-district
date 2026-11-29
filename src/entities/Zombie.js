@@ -14,13 +14,7 @@ const _eyeGeo = new THREE.SphereGeometry(0.045, 6, 6);
 const _armGeo = new THREE.CapsuleGeometry(0.11, 0.60, 5, 6);
 const _legGeo = new THREE.CapsuleGeometry(0.13, 0.68, 5, 6);
 
-// Static shared materials by archetype (allocated once, shared across all zombies)
-const _sharedGLBMats = {
-  NORMAL: new THREE.MeshStandardMaterial({ color: 0x3d5236, roughness: 0.75, metalness: 0.1 }),
-  RUNNER: new THREE.MeshStandardMaterial({ color: 0x6a3830, roughness: 0.70, metalness: 0.1 }),
-  BRUTE: new THREE.MeshStandardMaterial({ color: 0x29253d, roughness: 0.80, metalness: 0.15 })
-};
-
+// Static shared materials for the procedural rig, plus the hit flash
 const _sharedMats = {
   NORMAL: {
     body: new THREE.MeshStandardMaterial({ color: 0x3d5236, roughness: 0.78, metalness: 0.05 }),
@@ -64,6 +58,28 @@ const _sharedMats = {
     roughness: 0.5
   })
 };
+
+// Textured GLB materials, cached per source material and archetype
+const _glbMatCache = new WeakMap();
+const _glbTints = { NORMAL: 0xffffff, RUNNER: 0xffa898, BRUTE: 0xb9a8ff };
+
+function getZombieMaterials(source, typeKey) {
+  let byType = _glbMatCache.get(source);
+  if (!byType) _glbMatCache.set(source, byType = {});
+  if (!byType[typeKey]) {
+    const normal = source.clone();
+    normal.color.multiply(new THREE.Color(_glbTints[typeKey] || _glbTints.NORMAL));
+    // A little self-light from the texture keeps the colours readable at night
+    normal.emissiveMap = normal.map;
+    normal.emissive.copy(normal.color);
+    normal.emissiveIntensity = 0.22;
+    const frozen = normal.clone();
+    frozen.color.setHex(0x66bbff);
+    frozen.emissive.setHex(0x3399ff);
+    byType[typeKey] = { normal, frozen };
+  }
+  return byType[typeKey];
+}
 
 export class Zombie {
   constructor(scene, position, sound, archetype = null, isNightSpawn = false) {
@@ -150,24 +166,21 @@ export class Zombie {
         if (this.currentAction) this.currentAction.play();
       }
 
-      // Shared Archetype Material for GLB SkinnedMesh (1 single material per archetype)
-      const archetypeKey = this.archetype.name || 'NORMAL';
-      this.archetypeMat = _sharedGLBMats[archetypeKey] || _sharedGLBMats.NORMAL;
-
       let primarySkinnedMesh = null;
       this.mesh.traverse((node) => {
-        if (node.isSkinnedMesh) {
-          primarySkinnedMesh = node;
-          node.material = this.archetypeMat;
+        if (node.isMesh) {
+          if (node.isSkinnedMesh) primarySkinnedMesh = node;
           node.castShadow = false; // Off by default on LOW/MEDIUM; closest 8 enabled dynamically on HIGH
-          node.receiveShadow = true;
-        } else if (node.isMesh) {
-          node.material = this.archetypeMat;
-          node.castShadow = false;
           node.receiveShadow = true;
         }
       });
       this.skinnedMesh = primarySkinnedMesh;
+
+      // Keep the model's own textures; each archetype shares one tinted copy
+      if (this.skinnedMesh) {
+        this.glbMats = getZombieMaterials(this.skinnedMesh.material, this.typeKey);
+        this.skinnedMesh.material = this.glbMats.normal;
+      }
 
     } else {
       // Build Natural PBR Procedural Rig
@@ -236,9 +249,30 @@ export class Zombie {
     });
   }
 
+  // Material the GLB body should show right now (normal or frozen, faded copy during dawn)
+  bodyMaterial() {
+    const shared = this.frozenTimer > 0 ? this.glbMats.frozen : this.glbMats.normal;
+    if (!this.isFading) return shared;
+    if (!this.fadeMat) {
+      this.fadeMat = shared.clone();
+      this.fadeMat.transparent = true;
+    }
+    this.fadeMat.color.copy(shared.color);
+    this.fadeMat.emissive.copy(shared.emissive);
+    this.fadeMat.emissiveIntensity = shared.emissiveIntensity;
+    this.fadeMat.opacity = Math.max(0, this.fadeAlpha);
+    return this.fadeMat;
+  }
+
+  applyBodyMaterial() {
+    if (this.skinnedMesh) this.skinnedMesh.material = this.bodyMaterial();
+  }
+
   freeze(duration) {
     this.frozenTimer = duration;
-    if (this.bodyMesh && this.headMesh) {
+    if (this.skinnedMesh) {
+      this.applyBodyMaterial();
+    } else if (this.bodyMesh && this.headMesh) {
       this.bodyMesh.material = _sharedMats.FREEZE_BODY;
       this.headMesh.material = _sharedMats.FREEZE_HEAD;
     } else {
@@ -250,7 +284,9 @@ export class Zombie {
   startDawnFade() {
     if (this.isNightSpawn && !this.isDead) {
       this.isFading = true;
-      if (!this.hasClonedMaterials) {
+      if (this.skinnedMesh) {
+        this.applyBodyMaterial();
+      } else if (!this.hasClonedMaterials) {
         this.hasClonedMaterials = true;
         this.mesh.traverse((child) => {
           if (child.isMesh && child.material) {
@@ -340,6 +376,7 @@ export class Zombie {
     // Handle Dawn Fade-Out for extra night zombies
     if (this.isFading) {
       this.fadeAlpha -= dt * 0.7;
+      if (this.fadeMat) this.fadeMat.opacity = Math.max(0, this.fadeAlpha);
       if (this.hasClonedMaterials) {
         this.mesh.traverse((child) => {
           if (child.isMesh && child.material) {
@@ -357,7 +394,9 @@ export class Zombie {
     if (this.frozenTimer > 0) {
       this.frozenTimer -= dt;
       if (this.frozenTimer <= 0) {
-        if (this.bodyMesh && this.headMesh) {
+        if (this.skinnedMesh) {
+          this.applyBodyMaterial();
+        } else if (this.bodyMesh && this.headMesh) {
           this.bodyMesh.material = this.archetypeMats.body;
           this.headMesh.material = this.archetypeMats.head;
         } else {
@@ -518,9 +557,7 @@ export class Zombie {
       this.skinnedMesh.material = _sharedMats.FLASH_HEAD;
       setTimeout(() => {
         // Restore even after death, or the corpse stays flash-white
-        if (this.skinnedMesh) {
-          this.skinnedMesh.material = this.archetypeMat;
-        }
+        this.applyBodyMaterial();
       }, 80);
     } else if (this.headMesh) {
       this.headMesh.material = _sharedMats.FLASH_HEAD;
@@ -565,6 +602,8 @@ export class Zombie {
     }
 
     this.scene.remove(this.mesh);
+    // The faded copy is this zombie's own; the textures stay with the shared materials
+    if (this.fadeMat) this.fadeMat.dispose();
 
     // Only dispose if this zombie cloned materials (e.g. dawn fade)
     if (this.hasClonedMaterials) {
