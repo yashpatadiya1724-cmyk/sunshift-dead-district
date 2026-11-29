@@ -1,3 +1,4 @@
+import { crossFade } from '../core/crossFade.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { events } from '../core/Events.js';
@@ -192,6 +193,9 @@ export class Player {
     this.updateHandWeaponModel();
 
     this.mesh.position.set(0, 0, 0);
+    // Yaw first, then lean; start facing away from the camera
+    this.mesh.rotation.order = 'YXZ';
+    this.mesh.rotation.y = this.rHandBone ? Math.PI * 0.5 : Math.PI;
     this.scene.add(this.mesh);
 
     this.yaw = 0;
@@ -402,7 +406,7 @@ export class Player {
     this.isInVehicle = false;
     this.mesh.visible = true;
     this.mesh.position.set(0, 0, 0);
-    this.mesh.rotation.set(0, 0, 0);
+    this.mesh.rotation.set(0, this.rHandBone ? Math.PI * 0.5 : Math.PI, 0);
     this.velocity.set(0, 0, 0);
     this.velocityY = 0;
     this.isGrounded = true;
@@ -744,55 +748,34 @@ export class Player {
 
     this.bodyLeanPitch = THREE.MathUtils.lerp(this.bodyLeanPitch, forwardLeanTarget, dt * 10);
     this.bodyLeanRoll = THREE.MathUtils.lerp(this.bodyLeanRoll, rollLeanTarget, dt * 10);
-    this.mesh.rotation.x = this.bodyLeanPitch;
-    this.mesh.rotation.z = this.bodyLeanRoll;
+    // Lean in the body's own frame (rotation order YXZ). The GLB model faces local +X.
+    if (this.rHandBone) {
+      this.mesh.rotation.z = this.bodyLeanPitch;
+      this.mesh.rotation.x = this.isAiming ? this.bodyLeanRoll : 0;
+    } else {
+      this.mesh.rotation.x = -this.bodyLeanPitch;
+      this.mesh.rotation.z = this.isAiming ? this.bodyLeanRoll : 0;
+    }
 
     // Requirement 2(e, f): survivor idle = real idle clip (or walk 0.59s), directional walk/run with clamped timeScale
     if (this.mixer) {
       let targetState = 'idle';
       if (horizontalSpeed > 0.2) {
-        targetState = this.isSprinting ? 'run' : 'walk';
+        // Normal movement is 8 m/s, which is a run; walking is for aiming
+        targetState = this.isAiming ? 'walk' : 'run';
       }
 
       if (this.currentAnimState !== targetState) {
-        const prevAction = this.currentAction;
-        if (targetState === 'idle') {
-          const targetAction = this.actions.idle || this.actions.walk;
-          if (targetAction) {
-            targetAction.paused = false;
-            if (prevAction && prevAction !== targetAction) {
-              prevAction.crossFadeTo(targetAction, 0.2, true);
-            }
-            targetAction.play();
-            if (!this.actions.idle && this.actions.walk) {
-              targetAction.time = 0.59;
-              targetAction.timeScale = 0;
-              targetAction.paused = true;
-            } else {
-              targetAction.timeScale = 1.0;
-            }
-            this.currentAction = targetAction;
-          }
-        } else if (targetState === 'walk') {
-          const targetAction = this.actions.walk;
-          if (targetAction) {
-            targetAction.paused = false;
-            if (prevAction && prevAction !== targetAction) {
-              prevAction.crossFadeTo(targetAction, 0.2, true);
-            }
-            targetAction.play();
-            this.currentAction = targetAction;
-          }
-        } else if (targetState === 'run') {
-          const targetAction = this.actions.run || this.actions.walk;
-          if (targetAction) {
-            targetAction.paused = false;
-            if (prevAction && prevAction !== targetAction) {
-              prevAction.crossFadeTo(targetAction, 0.2, true);
-            }
-            targetAction.play();
-            this.currentAction = targetAction;
-          }
+        const targetAction = targetState === 'run' ? (this.actions.run || this.actions.walk)
+          : targetState === 'walk' ? this.actions.walk
+          : (this.actions.idle || this.actions.walk);
+        if (targetAction) {
+          if (targetAction !== this.currentAction) crossFade(this.currentAction, targetAction);
+          // Without an idle clip, hold the walk frame where the feet are close together
+          const holdPose = targetState === 'idle' && !this.actions.idle;
+          if (holdPose) targetAction.time = 0.59;
+          targetAction.paused = holdPose;
+          this.currentAction = targetAction;
         }
         this.currentAnimState = targetState;
       }
@@ -820,17 +803,12 @@ export class Player {
 
       // timeScale = actual speed / clip stride speed (clamped to [0.6, 1.6])
       if (this.currentAction && !this.currentAction.paused) {
-        const measuredWalkStrideSpeed = 0.66; // measured world stride speed at 1.8 scale
-        const measuredRunStrideSpeed = 1.35;
-
         if (this.currentAnimState === 'walk') {
-          const rawScale = horizontalSpeed / measuredWalkStrideSpeed;
-          const clampedScale = THREE.MathUtils.clamp(rawScale, 0.6, 1.6);
+          const clampedScale = THREE.MathUtils.clamp(horizontalSpeed / 3.5, 0.6, 1.6);
           this.currentAction.timeScale = clampedScale * directionalMultiplier;
         } else if (this.currentAnimState === 'run') {
-          const rawScale = horizontalSpeed / measuredRunStrideSpeed;
-          const clampedScale = THREE.MathUtils.clamp(rawScale, 0.6, 1.6);
-          this.currentAction.timeScale = clampedScale;
+          // Faster legs while sprinting than at normal speed
+          this.currentAction.timeScale = THREE.MathUtils.clamp(horizontalSpeed / 6.5, 0.7, 1.8);
         } else if (this.currentAnimState === 'idle') {
           this.currentAction.timeScale = 1.0;
         }
