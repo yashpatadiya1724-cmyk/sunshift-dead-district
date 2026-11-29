@@ -11,7 +11,7 @@
     "test": "node test/game_engine_test.js && node test/movement_test.js && node test/jump_integration_test.js && node test/relay_shift_test.js && node test/score_test.js && node test/vehicle_test.js && node test/animation_test.js && node test/zombie_material_test.js && node test/sound_test.js"
   },
   "dependencies": {
-    "three": "^0.160.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "vite": "^5.0.0"
