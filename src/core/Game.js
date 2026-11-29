@@ -1175,11 +1175,11 @@ export class Game {
     if (this.state === GAME_STATES.MENU || this.state === GAME_STATES.LOADING) {
       this.menuCamAngle += dt * 0.15;
       this.camera.position.set(
-        Math.cos(this.menuCamAngle) * 36,
-        20,
-        Math.sin(this.menuCamAngle) * 36
+        Math.cos(this.menuCamAngle) * 48,
+        52, // above the tallest buildings, so the camera never sits inside one
+        Math.sin(this.menuCamAngle) * 48
       );
-      this.camera.lookAt(0, 3, 0);
+      this.camera.lookAt(0, 4, 0);
       if (this.skyLighting) this.skyLighting.update(dt);
       this.shift.applyShiftVisuals(dt);
       this.renderPass();
