@@ -22,11 +22,16 @@ In *SUNSHIFT: Dead District*, the environment is destabilized by an accelerated 
 - **Day Shift (Calm Scavenging):** Zombies are sluggish, sunlight keeps visibility high, and ambient musical chords provide relief while locating energy beacons.
 - **Night Shift (Blood Fog & Escalation):** Thick crimson fog rolls in, siren alarms sound, zombies mutate into rabid sprinters, and additional infected spawn in the district.
 - **Countdown Warning:** The last 5 seconds of every shift cycle trigger urgent audio beeps and rhythmic HUD warnings.
+- **Player-Controlled Sun Shift (`[V]`):** Flip day into night (or back) on demand, with a 20 second cooldown. The flip stuns nearby infected for 2 seconds. Energy relays only wake at night, so the player decides when to take the risk.
 - **UV Flare Shockwave:** Players can deploy a tactical ultraviolet flash (`[Q]`) that temporarily freezes all nearby infected in a blue stasis glow.
 
 ---
 
 ## ✨ Implemented Features
+
+### 🩸 Blood Combo Score
+- Chained kills raise a score multiplier up to x5, doubled at night. Taking damage breaks the chain.
+- Final rank (S/A/B/C) and a best score saved in the browser.
 
 ### 🚗 Drivable Muscle Car
 - Press `[F]` within 3 meters of the parked muscle car to get behind the wheel.
@@ -66,6 +71,7 @@ In *SUNSHIFT: Dead District*, the environment is destabilized by an accelerated 
 |---|---|---|
 | **Move / Drive** | `W`, `A`, `S`, `D` | Controls player on foot or steers the muscle car |
 | **Enter / Exit Car** | `F` | Active within 3m of the car |
+| **Sun Shift** | `V` | Switches day / night (20s cooldown) |
 | **UV Flare Shockwave** | `Q` | Freezes nearby zombies for 6s (20s cooldown) |
 | **Aim & Look** | `Mouse Movement` | Sensitivity & Invert Y configurable in Settings |
 | **Shoot Weapon** | `Left Click` | Raycast weapon with muzzle flash and hit sparks |
@@ -84,6 +90,12 @@ cd sunshift-dead-district
 npm install
 npm run dev
 ```
+
+---
+
+## 🤖 AI-Assisted Development
+
+Character models were generated with Tripo AI via Manus, and AI coding assistants (including Claude Code) were used to write and fix code.
 
 ---
 

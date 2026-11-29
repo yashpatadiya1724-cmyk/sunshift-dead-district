@@ -19,7 +19,6 @@ const _sharedGLBMats = {
   RUNNER: new THREE.MeshStandardMaterial({ color: 0x6a3830, roughness: 0.70, metalness: 0.1 }),
   BRUTE: new THREE.MeshStandardMaterial({ color: 0x29253d, roughness: 0.80, metalness: 0.15 })
 };
-const _sharedLODGeo = new THREE.BoxGeometry(0.7, 1.8, 0.4);
 
 const _sharedMats = {
   NORMAL: {
@@ -168,13 +167,6 @@ export class Zombie {
       });
       this.skinnedMesh = primarySkinnedMesh;
 
-      // Zombie LOD: 15+ units simplified low-poly mesh (1 draw call, 12 triangles, no skeleton skinning)
-      this.lodLowMesh = new THREE.Mesh(_sharedLODGeo, this.archetypeMat);
-      this.lodLowMesh.position.y = 0.9;
-      this.lodLowMesh.visible = false;
-      this.lodLowMesh.castShadow = false;
-      this.lodLowMesh.receiveShadow = true;
-      this.mesh.add(this.lodLowMesh);
     } else {
       // Build Natural PBR Procedural Rig
       this.mesh = new THREE.Group();
@@ -424,21 +416,6 @@ export class Zombie {
 
       // Face player
       this.mesh.rotation.y = Math.atan2(dirX, dirZ);
-
-      // Zombie LOD: 15+ units simplified low-poly mesh (1 draw call, no skinning)
-      if (this.lodLowMesh && this.skinnedMesh) {
-        if (horizontalDist > 15) {
-          if (this.skinnedMesh.visible) {
-            this.skinnedMesh.visible = false;
-            this.lodLowMesh.visible = true;
-          }
-        } else {
-          if (!this.skinnedMesh.visible) {
-            this.skinnedMesh.visible = true;
-            this.lodLowMesh.visible = false;
-          }
-        }
-      }
 
       // Far Visibility Culling (60+ units invisible)
       if (horizontalDist > 60) {
