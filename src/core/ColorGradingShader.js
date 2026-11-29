@@ -25,7 +25,8 @@ export const ColorGradingShader = {
       vec3 color = texel.rgb;
 
       // 1. Contrast adjustment
-      color = (color - 0.5) * uContrast + 0.5;
+      // Grading runs in linear space, so extra contrast clips dark night pixels to black
+      color = (color - 0.5) * mix(uContrast, 1.0, uNightTint) + 0.5;
 
       // 2. Saturation
       float lum = dot(color, vec3(0.2126, 0.7152, 0.0722));
@@ -36,7 +37,8 @@ export const ColorGradingShader = {
         vec3 tealShadow = vec3(0.08, 0.22, 0.30);
         vec3 bloodHighlight = vec3(1.15, 0.20, 0.15);
         vec3 splitGrade = mix(tealShadow, bloodHighlight, clamp(lum * 1.4, 0.0, 1.0));
-        color = mix(color, color * splitGrade * 1.8, uNightTint * 0.75);
+        color = mix(color, color * splitGrade * 1.8, uNightTint * 0.45);
+        color += uNightTint * vec3(0.010, 0.014, 0.028); // moonlight lift
       }
 
       gl_FragColor = vec4(clamp(color, 0.0, 1.0), texel.a);
