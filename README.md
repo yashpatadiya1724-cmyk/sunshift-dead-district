@@ -95,7 +95,7 @@ npm run dev
 
 ## 🤖 AI-Assisted Development
 
-Character models were generated with Tripo AI via Manus, and AI coding assistants (including Claude Code) were used to write and fix code.
+Character and car models were generated with Tripo AI via Manus, and AI coding assistants (including Claude Code and Gemini) were used to write and fix code.
 
 ---
 
