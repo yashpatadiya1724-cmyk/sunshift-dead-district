@@ -43,12 +43,56 @@
 
   <!-- Realtime FPS Counter (Toggle with F3) -->
   <div id="fps-counter" style="display: none;">FPS: 60</div>
+  <div id="toast-notification"></div>
+
+  <!-- Realtime Movement Telemetry (Toggle with F4 in DEV) -->
+  <div id="movement-debug-overlay" style="display: none;">
+    <div class="dbg-header">MOVEMENT TELEMETRY (F4)</div>
+    <div class="dbg-row"><span>Speed:</span> <b id="dbg-speed">0.0 m/s (0.0 km/h)</b></div>
+    <div class="dbg-row"><span>State:</span> <b id="dbg-state">IDLE</b></div>
+    <div class="dbg-row"><span>Stamina:</span> <b id="dbg-stamina">5.0 / 5.0s</b></div>
+    <div class="dbg-row"><span>Dash:</span> <b id="dbg-dash">READY</b></div>
+    <div class="dbg-row"><span>Camera:</span> <b id="dbg-aim">OTS NORMAL</b></div>
+    <div class="dbg-canvas-wrap">
+      <div class="dbg-graph-title">ACCELERATION (3.0s ROLLING)</div>
+      <canvas id="dbg-accel-canvas" width="220" height="60"></canvas>
+    </div>
+  </div>
 
   <!-- First-Time Tutorial Pop-up Hint -->
-  <div id="tutorial-box" style="display: none;">
-    <div id="tutorial-step-tag">TUTORIAL (1/5)</div>
-    <div id="tutorial-msg">Use [W, A, S, D] to move and hold [SHIFT] to sprint.</div>
-    <div class="tutorial-sub">[SPACE] to continue</div>
+  <!-- Cinematic Prologue Intro Overlay -->
+  <div id="intro-overlay" style="display: none;">
+    <div id="intro-card">
+      <div id="intro-title">HAVEN CITY</div>
+      <div id="intro-text"></div>
+      <div id="intro-skip">[CLICK OR PRESS ANY KEY TO SKIP]</div>
+    </div>
+  </div>
+
+  <!-- Story Dialogue Transmission Box -->
+  <div id="dialogue-box" style="display: none;">
+    <div id="dialogue-avatar">M</div>
+    <div id="dialogue-content">
+      <div id="dialogue-speaker">MARA QUINN // EVAC TOWER</div>
+      <div id="dialogue-text">...</div>
+    </div>
+  </div>
+
+  <!-- Ending Choice Prompt (Mission 7) -->
+  <div id="ending-choice-prompt" style="display: none;">
+    <div class="choice-title">UPLINK STABILIZED — CHOOSE YOUR FATE</div>
+    <div class="choice-row">
+      <div class="choice-card choice-evac">
+        <div class="choice-key">[E]</div>
+        <div class="choice-action">EVACUATE</div>
+        <div class="choice-desc">Extract via helicopter. Leave the burning district behind.</div>
+      </div>
+      <div class="choice-card choice-shutdown">
+        <div class="choice-key">[G]</div>
+        <div class="choice-action">SHUT DOWN ARRAY</div>
+        <div class="choice-desc">Destroy the Helios grid. End the Shift forever.</div>
+      </div>
+    </div>
   </div>
 
   <!-- In-Game HUD (Visible only during PLAYING state) -->
@@ -97,11 +141,27 @@
         <span id="shift-name">DAY SHIFT (CALM)</span>
         <div id="shift-timer-bar"><div id="shift-progress"></div></div>
       </div>
-      <div id="mission-text">MISSION: COLLECT RELAYS (0/4)</div>
+      <div id="mission-text">MISSION: FIRST LIGHT — REACH THE MUSCLE CAR</div>
+      <div id="manual-shift-status">[V] SUN SHIFT: READY</div>
     </div>
+
+    <!-- Tower Uplink Charge Bar (Mission 6) -->
+    <div id="tower-charge-wrap" style="display: none;">
+      <div class="hud-label-row">
+        <span class="hud-label">UPLINK CAPACITOR</span>
+        <span id="tower-charge-text" class="hud-sublabel">0%</span>
+      </div>
+      <div class="bar-container"><div id="tower-charge-bar"></div></div>
+    </div>
+
+    <div id="combo-popup" style="display: none;"></div>
 
     <!-- Top Right Stats -->
     <div id="top-right-stats">
+      <div class="stat-pill">
+        <span class="pill-lbl">SCORE:</span>
+        <b id="score-counter" class="pill-val">0</b>
+      </div>
       <div class="stat-pill">
         <span class="pill-lbl">SURVIVAL:</span>
         <b id="survival-timer" class="pill-val">00:00</b>
@@ -120,6 +180,15 @@
           <span id="health-text" class="hud-sublabel">100 / 100</span>
         </div>
         <div class="bar-container"><div id="health-bar" class="hp-high"></div></div>
+
+        <!-- Sprint Stamina Bar -->
+        <div class="hud-label-row stamina-label-row">
+          <span class="hud-label stamina-label">STAMINA</span>
+          <span id="stamina-text" class="hud-sublabel stamina-text">100%</span>
+        </div>
+        <div class="bar-container stamina-bar-wrap">
+          <div id="stamina-bar"></div>
+        </div>
       </div>
 
       <div class="hud-box weapon-box">
@@ -138,6 +207,15 @@
         <div id="flare-status-txt">READY</div>
         <div class="flare-bar-wrap"><div id="flare-cd-bar"></div></div>
       </div>
+
+      <!-- Noise Meter -->
+      <div class="hud-box noise-box">
+        <div class="hud-label-row">
+          <span class="hud-label">NOISE</span>
+          <span id="noise-text" class="hud-sublabel">0%</span>
+        </div>
+        <div class="bar-container"><div id="noise-bar"></div></div>
+      </div>
     </div>
 
     <!-- Minimap Radar -->
@@ -147,7 +225,15 @@
     </div>
 
     <div id="controls-hint">
-      [W,A,S,D] Move | [1,2,3] Weapons | [R] Reload | [Q] Flare | [F] Car | [Shift] Sprint | [Space] Jump | [Esc] Pause
+      <span>[W,A,S,D] Move</span>
+      <span>[1,2,3] Weapons</span>
+      <span>[R] Reload</span>
+      <span>[Q] Flare</span>
+      <span>[V] Sun Shift</span>
+      <span>[F] Car</span>
+      <span>[Shift] Sprint</span>
+      <span>[Space] Jump</span>
+      <span>[Esc] Pause</span>
     </div>
   </div>
 
@@ -168,6 +254,27 @@
     <div id="main-menu" class="menu-card" style="display: flex;">
       <h1 class="game-logo">SUNSHIFT</h1>
       <h2 class="game-subtitle">DEAD DISTRICT</h2>
+
+      <div class="difficulty-container">
+        <div class="difficulty-title">COMBAT DIFFICULTY</div>
+        <div class="difficulty-selector">
+          <button class="cyber-btn btn-diff" data-difficulty="EASY">EASY</button>
+          <button class="cyber-btn btn-diff active" data-difficulty="NORMAL">NORMAL</button>
+          <button class="cyber-btn btn-diff" data-difficulty="HARD">HARD</button>
+        </div>
+      </div>
+
+      <div class="menu-records-box">
+        <div class="record-item">
+          <span class="record-lbl">RECORD SURVIVAL:</span>
+          <b id="main-best-time" class="record-val">00:00</b>
+        </div>
+        <div class="record-item">
+          <span class="record-lbl">RECORD KILLS:</span>
+          <b id="main-best-kills" class="record-val">0</b>
+        </div>
+      </div>
+
       <div class="menu-btn-stack">
         <button id="btn-play" class="cyber-btn primary">PLAY CAMPAIGN</button>
         <button id="btn-controls" class="cyber-btn">CONTROLS</button>
@@ -181,7 +288,7 @@
     <div id="pause-menu" class="menu-card" style="display: none;">
       <h2 class="panel-title">GAME PAUSED</h2>
       <div class="menu-btn-stack">
-        <button id="btn-resume" class="cyber-btn primary">RESUME GAME [ESC]</button>
+        <button id="btn-resume" class="cyber-btn primary">RESUME GAME</button>
         <button id="btn-pause-settings" class="cyber-btn">SETTINGS</button>
         <button id="btn-restart" class="cyber-btn">RESTART RUN</button>
         <button id="btn-pause-menu" class="cyber-btn danger">MAIN MENU</button>
@@ -197,6 +304,7 @@
         <div class="ctrl-row"><span>Reload Weapon:</span> <b>R Key</b></div>
         <div class="ctrl-row"><span>Enter / Exit Car:</span> <b>F Key</b></div>
         <div class="ctrl-row"><span>UV Flare Shockwave:</span> <b>Q Key</b></div>
+        <div class="ctrl-row"><span>Force Sun Shift (Day/Night):</span> <b>V Key</b></div>
         <div class="ctrl-row"><span>Handbrake / Jump:</span> <b>Spacebar</b></div>
         <div class="ctrl-row"><span>Aim & Look:</span> <b>Mouse Movement</b></div>
         <div class="ctrl-row"><span>Shoot:</span> <b>Left Mouse Click</b></div>
@@ -234,10 +342,13 @@
       <div class="setting-row">
         <div class="setting-label">Graphics Quality:</div>
         <div class="quality-selector">
+          <button class="btn-quality active" data-quality="AUTO">AUTO</button>
           <button class="btn-quality" data-quality="LOW">LOW</button>
-          <button class="btn-quality active" data-quality="MEDIUM">MEDIUM</button>
+          <button class="btn-quality" data-quality="MEDIUM">MEDIUM</button>
           <button class="btn-quality" data-quality="HIGH">HIGH</button>
+          <button class="btn-quality" data-quality="ULTRA">ULTRA</button>
         </div>
+        <div id="quality-tier-display" style="font-size: 13px; color: #ffaa00; margin-top: 6px; letter-spacing: 0.5px; font-family: monospace;">ACTIVE TIER: MEDIUM (AUTO)</div>
       </div>
 
       <button id="btn-settings-back" class="cyber-btn btn-back">SAVE & BACK</button>
@@ -250,6 +361,7 @@
         <p>Built for <b>GitHub Game Off 2026</b></p>
         <p>Theme: <b>SHIFT</b></p>
         <hr />
+        <p><b>Characters:</b> Characters generated with Tripo AI via Manus (Nov 2026)</p>
         <p><b>Engine:</b> Three.js (r160) & Vite</p>
         <p><b>Audio:</b> Web Audio API Synthesizer</p>
         <p><b>Author:</b> yashpatadiya1724-cmyk</p>
@@ -261,26 +373,39 @@
     <div id="gameover-panel" class="menu-card" style="display: none;">
       <h1 id="gameover-title" class="title-win">YOU SURVIVED</h1>
       <p id="gameover-subtitle">District evacuated successfully.</p>
+      <p id="gameover-mission" class="gameover-mission-txt"></p>
+      <p id="gameover-score"></p>
       <div class="stats-grid">
         <div class="stat-box">
-          <div class="stat-num" id="stat-time">00:00</div>
-          <div class="stat-lbl">Time Survived</div>
+          <div class="stat-num" id="stat-missions">0 / 6</div>
+          <div class="stat-lbl">Missions Done</div>
         </div>
         <div class="stat-box">
           <div class="stat-num" id="stat-kills">0</div>
           <div class="stat-lbl">Zombies Purged</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" id="stat-relays">0 / 4</div>
-          <div class="stat-lbl">Relays Secured</div>
+          <div class="stat-num" id="stat-time">00:00</div>
+          <div class="stat-lbl">Time Survived</div>
         </div>
         <div class="stat-box">
           <div class="stat-num" id="stat-shifts">0</div>
           <div class="stat-lbl">Shifts Survived</div>
         </div>
       </div>
+      <div class="gameover-records-row">
+        <div class="record-pill">
+          <span class="record-pill-lbl">BEST SURVIVAL:</span>
+          <b id="gameover-best-time" class="record-pill-val">00:00</b>
+        </div>
+        <div class="record-pill">
+          <span class="record-pill-lbl">BEST KILLS:</span>
+          <b id="gameover-best-kills" class="record-pill-val">0</b>
+        </div>
+      </div>
       <div class="menu-btn-stack">
-        <button id="btn-play-again" class="cyber-btn primary">PLAY AGAIN</button>
+        <button id="btn-checkpoint-retry" class="cyber-btn primary">RETRY FROM CHECKPOINT</button>
+        <button id="btn-play-again" class="cyber-btn">RESTART RUN</button>
         <button id="btn-over-menu" class="cyber-btn danger">MAIN MENU</button>
       </div>
     </div>

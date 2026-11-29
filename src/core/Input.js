@@ -1,7 +1,7 @@
 export class Input {
   constructor() {
     this.keys = {};
-    this.mouse = { isDown: false, deltaX: 0, deltaY: 0 };
+    this.mouse = { isDown: false, isRightDown: false, deltaX: 0, deltaY: 0 };
     this.isLocked = false;
 
     if (typeof window !== 'undefined') {
@@ -15,15 +15,20 @@ export class Input {
 
       window.addEventListener('mousedown', (e) => {
         // Do NOT request pointer lock here; Game.js handles lock on state transitions
-        if (this.isLocked && e.button === 0) {
-          this.mouse.isDown = true;
+        if (this.isLocked) {
+          if (e.button === 0) this.mouse.isDown = true;
+          if (e.button === 2) this.mouse.isRightDown = true;
         }
       });
 
       window.addEventListener('mouseup', (e) => {
-        if (e.button === 0) {
-          this.mouse.isDown = false;
-        }
+        if (e.button === 0) this.mouse.isDown = false;
+        if (e.button === 2) this.mouse.isRightDown = false;
+      });
+
+      // Prevent right-click context menu during gameplay and UI interaction
+      window.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
       });
 
       if (typeof document !== 'undefined') {
@@ -31,14 +36,15 @@ export class Input {
           this.isLocked = !!document.pointerLockElement;
           if (!this.isLocked) {
             this.mouse.isDown = false;
+            this.mouse.isRightDown = false;
           }
         });
       }
 
       window.addEventListener('mousemove', (e) => {
         if (this.isLocked) {
-          this.mouse.deltaX = e.movementX || 0;
-          this.mouse.deltaY = e.movementY || 0;
+          this.mouse.deltaX += e.movementX || 0;
+          this.mouse.deltaY += e.movementY || 0;
         }
       });
     }
@@ -46,6 +52,11 @@ export class Input {
 
   isKey(code) {
     return !!this.keys[code];
+  }
+
+  isMouseDown(button = 0) {
+    if (button === 2) return !!this.mouse?.isRightDown;
+    return !!this.mouse?.isDown;
   }
 
   consumeMouseDelta() {
@@ -58,6 +69,7 @@ export class Input {
   reset() {
     this.keys = {};
     this.mouse.isDown = false;
+    this.mouse.isRightDown = false;
     this.mouse.deltaX = 0;
     this.mouse.deltaY = 0;
   }
